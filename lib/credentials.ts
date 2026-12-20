@@ -55,4 +55,4 @@ export function publicHealthStatus(
 }
 
 export const MISSING_CREDENTIALS_MESSAGE =
-  "AWS credentials are not configured. Set AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY, and set AWS_REGION=us-west-2. Optional: AWS_SESSION_TOKEN.";
+  "AWS credentials are not configured. Set AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY, and set AWS_REGION=us-west-2. On the hosted app, set BEDROCK_ACCESS_KEY_ID, BEDROCK_SECRET_ACCESS_KEY, and BEDROCK_REGION=us-west-2. Optional: AWS_SESSION_TOKEN or BEDROCK_SESSION_TOKEN.";

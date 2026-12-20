@@ -179,9 +179,13 @@ export function Generator() {
           <p>
             Set <code>AWS_ACCESS_KEY_ID</code>, <code>AWS_SECRET_ACCESS_KEY</code>,
             and <code>AWS_REGION=us-west-2</code>
-            {health ? ` (active region: ${health.region})` : ""}. Optional:{" "}
-            <code>AWS_SESSION_TOKEN</code>. The app will keep running; Generate
-            will explain this until the variables are present.
+            {health ? ` (active region: ${health.region})` : ""}. On the hosted
+            app, set <code>BEDROCK_ACCESS_KEY_ID</code>,{" "}
+            <code>BEDROCK_SECRET_ACCESS_KEY</code>, and{" "}
+            <code>BEDROCK_REGION=us-west-2</code>. Optional:{" "}
+            <code>AWS_SESSION_TOKEN</code> or <code>BEDROCK_SESSION_TOKEN</code>.
+            The app will keep running; Generate will explain this until the
+            variables are present.
           </p>
         </section>
       ) : null}
