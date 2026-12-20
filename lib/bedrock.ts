@@ -8,11 +8,27 @@ import type { BuiltInvokeRequest } from "./payload";
 
 export class BedrockCallError extends Error {
   status: number;
-  constructor(message: string, status = 502) {
+  region?: string;
+  modelId?: string;
+  constructor(
+    message: string,
+    status = 502,
+    details?: { region?: string; modelId?: string },
+  ) {
     super(message);
     this.name = "BedrockCallError";
     this.status = status;
+    this.region = details?.region;
+    this.modelId = details?.modelId;
   }
+}
+
+function withCallContext(
+  message: string,
+  region: string,
+  modelId: string,
+): string {
+  return `${message} Region: ${region}. Model: ${modelId}.`;
 }
 
 function safeAwsMessage(error: unknown): { message: string; status: number } {
@@ -38,9 +54,12 @@ function safeAwsMessage(error: unknown): { message: string; status: number } {
     };
   }
   if (name === "ValidationException") {
+    const invalidModel = /model identifier is invalid/i.test(raw);
     return {
       status: 400,
-      message: `Amazon Bedrock rejected the request: ${raw}`,
+      message: invalidModel
+        ? "Amazon Bedrock rejected the model identifier. Stability AI models are available only in us-west-2."
+        : `Amazon Bedrock rejected the request: ${raw}`,
     };
   }
   if (name === "ThrottlingException" || /throttl/i.test(raw)) {
@@ -53,7 +72,7 @@ function safeAwsMessage(error: unknown): { message: string; status: number } {
     return {
       status: 401,
       message:
-        "AWS rejected the configured credentials. Check AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, and AWS_SESSION_TOKEN.",
+        "AWS rejected the configured credentials. Check BEDROCK_ACCESS_KEY_ID, BEDROCK_SECRET_ACCESS_KEY, and BEDROCK_SESSION_TOKEN, or the matching AWS_* variables.",
     };
   }
   return {
@@ -67,10 +86,10 @@ export async function invokeImageToImage(
 ): Promise<ParsedGeneration> {
   const config = readAwsRuntimeConfig();
   if (!config.configured || !config.accessKeyId || !config.secretAccessKey) {
-    throw new BedrockCallError(
-      "AWS credentials are not configured.",
-      503,
-    );
+    throw new BedrockCallError("AWS credentials are not configured.", 503, {
+      region: config.region,
+      modelId: request.modelId,
+    });
   }
 
   const client = new BedrockRuntimeClient({
@@ -92,7 +111,15 @@ export async function invokeImageToImage(
       }),
     );
     if (!response.body) {
-      throw new BedrockCallError("Amazon Bedrock returned an empty response.");
+      throw new BedrockCallError(
+        withCallContext(
+          "Amazon Bedrock returned an empty response.",
+          config.region,
+          request.modelId,
+        ),
+        502,
+        { region: config.region, modelId: request.modelId },
+      );
     }
     return parseInvokeResponse(decodeInvokeBody(response.body));
   } catch (error) {
@@ -101,6 +128,10 @@ export async function invokeImageToImage(
       throw error;
     }
     const mapped = safeAwsMessage(error);
-    throw new BedrockCallError(mapped.message, mapped.status);
+    throw new BedrockCallError(
+      withCallContext(mapped.message, config.region, request.modelId),
+      mapped.status,
+      { region: config.region, modelId: request.modelId },
+    );
   }
 }

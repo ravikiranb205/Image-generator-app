@@ -125,7 +125,17 @@ export function Generator() {
       });
       const data = await response.json();
       if (!response.ok) {
-        setError(data.error || "Generation failed.");
+        const details = [
+          data.region ? `Region: ${data.region}` : null,
+          data.modelId ? `Model: ${data.modelId}` : null,
+        ]
+          .filter(Boolean)
+          .join(" · ");
+        const message = data.error || "Generation failed.";
+        const alreadyShown =
+          (!data.region || message.includes(String(data.region))) &&
+          (!data.modelId || message.includes(String(data.modelId)));
+        setError(details && !alreadyShown ? `${message} ${details}` : message);
         return;
       }
       const binary = atob(data.imageBase64);

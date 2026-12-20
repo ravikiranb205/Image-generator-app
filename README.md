@@ -132,7 +132,7 @@ export AWS_REGION="us-west-2"
 # export AWS_SESSION_TOKEN="optional-session-token"
 ```
 
-If a host cannot store names that start with `AWS_`, the server also accepts `BEDROCK_ACCESS_KEY_ID`, `BEDROCK_SECRET_ACCESS_KEY`, `BEDROCK_SESSION_TOKEN`, and `BEDROCK_REGION`. Standard `AWS_*` variables take priority.
+If a host cannot store names that start with `AWS_`, the server also accepts `BEDROCK_ACCESS_KEY_ID`, `BEDROCK_SECRET_ACCESS_KEY`, `BEDROCK_SESSION_TOKEN`, and `BEDROCK_REGION`. When both `BEDROCK_ACCESS_KEY_ID` and `BEDROCK_SECRET_ACCESS_KEY` are set, those values win and the app ignores host `AWS_*` variables, including `AWS_REGION` and `AWS_SESSION_TOKEN`. `BEDROCK_REGION` defaults to `us-west-2`. Session tokens are never mixed across the two credential sets.
 
 `GET /api/health` returns only:
 

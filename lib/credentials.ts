@@ -1,7 +1,10 @@
 import { DEFAULT_REGION } from "./models";
 
+export type CredentialSource = "bedrock" | "aws" | "none";
+
 export type AwsRuntimeConfig = {
   configured: boolean;
+  source: CredentialSource;
   region: string;
   accessKeyId?: string;
   secretAccessKey?: string;
@@ -19,27 +22,39 @@ function firstNonEmpty(...values: Array<string | undefined>): string | undefined
 export function readAwsRuntimeConfig(
   env: Record<string, string | undefined> = process.env,
 ): AwsRuntimeConfig {
-  const accessKeyId = firstNonEmpty(
-    env.AWS_ACCESS_KEY_ID,
-    env.BEDROCK_ACCESS_KEY_ID,
-  );
-  const secretAccessKey = firstNonEmpty(
-    env.AWS_SECRET_ACCESS_KEY,
-    env.BEDROCK_SECRET_ACCESS_KEY,
-  );
-  const sessionToken = firstNonEmpty(
-    env.AWS_SESSION_TOKEN,
-    env.BEDROCK_SESSION_TOKEN,
-  );
-  const region =
-    firstNonEmpty(env.AWS_REGION, env.BEDROCK_REGION) ?? DEFAULT_REGION;
+  const bedrockAccessKeyId = firstNonEmpty(env.BEDROCK_ACCESS_KEY_ID);
+  const bedrockSecretAccessKey = firstNonEmpty(env.BEDROCK_SECRET_ACCESS_KEY);
+
+  // Hosted runtimes reserve AWS_* and may inject their own AWS_REGION or
+  // AWS_SESSION_TOKEN. When BEDROCK_* keys are present, use that set alone.
+  if (bedrockAccessKeyId && bedrockSecretAccessKey) {
+    return {
+      configured: true,
+      source: "bedrock",
+      region: firstNonEmpty(env.BEDROCK_REGION) ?? DEFAULT_REGION,
+      accessKeyId: bedrockAccessKeyId,
+      secretAccessKey: bedrockSecretAccessKey,
+      sessionToken: firstNonEmpty(env.BEDROCK_SESSION_TOKEN),
+    };
+  }
+
+  const awsAccessKeyId = firstNonEmpty(env.AWS_ACCESS_KEY_ID);
+  const awsSecretAccessKey = firstNonEmpty(env.AWS_SECRET_ACCESS_KEY);
+  if (awsAccessKeyId && awsSecretAccessKey) {
+    return {
+      configured: true,
+      source: "aws",
+      region: firstNonEmpty(env.AWS_REGION) ?? DEFAULT_REGION,
+      accessKeyId: awsAccessKeyId,
+      secretAccessKey: awsSecretAccessKey,
+      sessionToken: firstNonEmpty(env.AWS_SESSION_TOKEN),
+    };
+  }
 
   return {
-    configured: Boolean(accessKeyId && secretAccessKey),
-    region,
-    accessKeyId,
-    secretAccessKey,
-    sessionToken,
+    configured: false,
+    source: "none",
+    region: firstNonEmpty(env.BEDROCK_REGION) ?? DEFAULT_REGION,
   };
 }
 

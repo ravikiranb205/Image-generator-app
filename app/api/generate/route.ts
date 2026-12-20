@@ -87,6 +87,7 @@ export async function POST(request: Request) {
       return jsonError(MISSING_CREDENTIALS_MESSAGE, 503, {
         credentialsConfigured: false,
         region: config.region,
+        modelId,
       });
     }
 
@@ -109,12 +110,21 @@ export async function POST(request: Request) {
     if (error instanceof PayloadError) {
       return jsonError(error.message, error.status);
     }
-    if (error instanceof ResponseParseError) {
-      return jsonError(error.message, error.status);
-    }
     if (error instanceof BedrockCallError) {
-      return jsonError(error.message, error.status);
+      return jsonError(error.message, error.status, {
+        region: error.region,
+        modelId: error.modelId ?? modelId,
+      });
     }
-    return jsonError("Could not generate an image from that request.", 500);
+    if (error instanceof ResponseParseError) {
+      return jsonError(error.message, error.status, {
+        region: readAwsRuntimeConfig().region,
+        modelId,
+      });
+    }
+    return jsonError("Could not generate an image from that request.", 500, {
+      region: readAwsRuntimeConfig().region,
+      modelId,
+    });
   }
 }
