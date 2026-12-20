@@ -29,6 +29,11 @@ type ResultState = {
 };
 
 const ACCEPT = "image/png,image/jpeg,image/webp";
+const SEARCH_PILLS = [
+  { label: "Clothing / Outfit", value: "clothing, outfit" },
+  { label: "Background", value: "background" },
+  { label: "Shirt / Top", value: "shirt, top" },
+];
 
 export function Generator() {
   const inputRef = useRef<HTMLInputElement>(null);
@@ -36,6 +41,7 @@ export function Generator() {
   const [file, setFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [prompt, setPrompt] = useState("");
+  const [searchPrompt, setSearchPrompt] = useState("");
   const [modelId, setModelId] = useState<ModelId>(DEFAULT_MODEL_ID);
   const [controlStrength, setControlStrength] = useState(DEFAULT_CONTROL_STRENGTH);
   const [fidelity, setFidelity] = useState(DEFAULT_FIDELITY);
@@ -80,7 +86,13 @@ export function Generator() {
     };
   }, [result]);
 
-  const canGenerate = Boolean(file && prompt.trim() && !busy);
+  const isSearchReplace = model.kind === "search-replace";
+  const canGenerate = Boolean(
+    file &&
+      prompt.trim() &&
+      (!isSearchReplace || searchPrompt.trim()) &&
+      !busy,
+  );
 
   const setupNeeded = health !== null && !health.credentialsConfigured;
 
@@ -107,8 +119,16 @@ export function Generator() {
       setError("Attach a source image first.");
       return;
     }
+    if (isSearchReplace && !searchPrompt.trim()) {
+      setError("Enter what to replace in the source image.");
+      return;
+    }
     if (!prompt.trim()) {
-      setError("Enter a prompt describing the transformation.");
+      setError(
+        isSearchReplace
+          ? "Enter what to replace the selected element with."
+          : "Enter a prompt describing the transformation.",
+      );
       return;
     }
 
@@ -119,6 +139,7 @@ export function Generator() {
     form.set("image", file);
     form.set("prompt", prompt.trim());
     form.set("modelId", modelId);
+    if (isSearchReplace) form.set("searchPrompt", searchPrompt.trim());
     form.set("controlStrength", String(controlStrength));
     form.set("fidelity", String(fidelity));
     form.set("aspectRatio", aspectRatio);
@@ -257,11 +278,56 @@ export function Generator() {
           </div>
 
           <label className="field">
-            <span>Prompt</span>
+            <span>Model</span>
+            <select
+              value={modelId}
+              onChange={(event) => setModelId(event.target.value as ModelId)}
+            >
+              {MODEL_LIST.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.label}
+                </option>
+              ))}
+            </select>
+            <small>{model.description}</small>
+          </label>
+
+          {isSearchReplace ? (
+            <label className="field">
+              <span>What to replace</span>
+              <input
+                type="text"
+                required
+                value={searchPrompt}
+                onChange={(event) => setSearchPrompt(event.target.value)}
+                placeholder="e.g. clothing, outfit, dress, shirt and pants"
+              />
+              <small>Required. Name the element to find and replace.</small>
+              <div className="pills">
+                {SEARCH_PILLS.map((pill) => (
+                  <button
+                    key={pill.value}
+                    type="button"
+                    className="pill"
+                    onClick={() => setSearchPrompt(pill.value)}
+                  >
+                    {pill.label}
+                  </button>
+                ))}
+              </div>
+            </label>
+          ) : null}
+
+          <label className="field">
+            <span>{isSearchReplace ? "Replace with" : "Prompt"}</span>
             <textarea
               value={prompt}
               onChange={(event) => setPrompt(event.target.value)}
-              placeholder="Turn this photo into a watercolor illustration with soft evening light"
+              placeholder={
+                isSearchReplace
+                  ? "a navy wool coat with silver buttons"
+                  : "Turn this photo into a watercolor illustration with soft evening light"
+              }
               rows={4}
             />
           </label>
@@ -275,21 +341,6 @@ export function Generator() {
           >
             <summary>Advanced options</summary>
             <div className="advanced-body">
-              <label className="field">
-                <span>Model</span>
-                <select
-                  value={modelId}
-                  onChange={(event) => setModelId(event.target.value as ModelId)}
-                >
-                  {MODEL_LIST.map((item) => (
-                    <option key={item.id} value={item.id}>
-                      {item.label}
-                    </option>
-                  ))}
-                </select>
-                <small>{model.description}</small>
-              </label>
-
               {model.kind === "control-structure" ? (
                 <label className="field">
                   <span>
@@ -310,7 +361,7 @@ export function Generator() {
                     structure most strongly.
                   </small>
                 </label>
-              ) : (
+              ) : model.kind === "style-guide" ? (
                 <>
                   <label className="field">
                     <span>
@@ -344,7 +395,7 @@ export function Generator() {
                     </select>
                   </label>
                 </>
-              )}
+              ) : null}
 
               <label className="field">
                 <span>Negative prompt</span>

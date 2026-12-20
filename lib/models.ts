@@ -1,8 +1,10 @@
+export const SEARCH_REPLACE_MODEL_ID =
+  "us.stability.stable-image-search-replace-v1:0";
 export const CONTROL_STRUCTURE_MODEL_ID =
   "us.stability.stable-image-control-structure-v1:0";
 export const STYLE_GUIDE_MODEL_ID = "us.stability.stable-image-style-guide-v1:0";
 
-export const DEFAULT_MODEL_ID = CONTROL_STRUCTURE_MODEL_ID;
+export const DEFAULT_MODEL_ID = SEARCH_REPLACE_MODEL_ID;
 export const DEFAULT_CONTROL_STRENGTH = 0.7;
 export const DEFAULT_FIDELITY = 0.5;
 export const DEFAULT_ASPECT_RATIO = "1:1";
@@ -28,12 +30,13 @@ export const ASPECT_RATIOS = [
 ] as const;
 
 export type ModelId =
+  | typeof SEARCH_REPLACE_MODEL_ID
   | typeof CONTROL_STRUCTURE_MODEL_ID
   | typeof STYLE_GUIDE_MODEL_ID;
 
 export type OutputFormat = "png" | "jpeg" | "webp";
 export type AspectRatio = (typeof ASPECT_RATIOS)[number];
-export type ModelKind = "control-structure" | "style-guide";
+export type ModelKind = "search-replace" | "control-structure" | "style-guide";
 
 export type ModelSpec = {
   id: ModelId;
@@ -45,6 +48,15 @@ export type ModelSpec = {
 };
 
 export const MODELS: Record<ModelId, ModelSpec> = {
+  [SEARCH_REPLACE_MODEL_ID]: {
+    id: SEARCH_REPLACE_MODEL_ID,
+    kind: "search-replace",
+    label: "Stable Image Search and Replace",
+    description:
+      "Preserves original face, body, and background — automatically masks and replaces only the element you name (like clothing).",
+    outputFormats: ["png", "jpeg", "webp"],
+    seedMax: SEED_MAX,
+  },
   [CONTROL_STRUCTURE_MODEL_ID]: {
     id: CONTROL_STRUCTURE_MODEL_ID,
     kind: "control-structure",
@@ -68,7 +80,11 @@ export const MODELS: Record<ModelId, ModelSpec> = {
 export const MODEL_LIST = Object.values(MODELS);
 
 export function isModelId(value: string): value is ModelId {
-  return value === CONTROL_STRUCTURE_MODEL_ID || value === STYLE_GUIDE_MODEL_ID;
+  return (
+    value === SEARCH_REPLACE_MODEL_ID ||
+    value === CONTROL_STRUCTURE_MODEL_ID ||
+    value === STYLE_GUIDE_MODEL_ID
+  );
 }
 
 export function isOutputFormat(value: string): value is OutputFormat {

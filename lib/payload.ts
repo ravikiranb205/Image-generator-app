@@ -19,6 +19,7 @@ export type ImageToImageInput = {
   controlStrength?: number;
   fidelity?: number;
   aspectRatio?: string;
+  searchPrompt?: string;
   negativePrompt?: string;
   seed?: number | null;
   outputFormat?: string;
@@ -37,10 +38,14 @@ export class PayloadError extends Error {
   }
 }
 
-function requirePrompt(prompt: string): string {
+function requirePrompt(prompt: string, searchReplace: boolean): string {
   const trimmed = prompt.trim();
   if (!trimmed) {
-    throw new PayloadError("Enter a prompt describing the transformation.");
+    throw new PayloadError(
+      searchReplace
+        ? "Enter what to replace the selected element with."
+        : "Enter a prompt describing the transformation.",
+    );
   }
   if (trimmed.length > MAX_PROMPT_CHARS) {
     throw new PayloadError(
@@ -127,12 +132,12 @@ export function buildImageToImageRequest(
 ): BuiltInvokeRequest {
   if (!isModelId(input.modelId)) {
     throw new PayloadError(
-      "Choose Stable Image Control Structure or Stable Image Style Guide.",
+      "Choose Stable Image Search and Replace, Control Structure, or Style Guide.",
     );
   }
 
   const spec = MODELS[input.modelId];
-  const prompt = requirePrompt(input.prompt);
+  const prompt = requirePrompt(input.prompt, spec.kind === "search-replace");
   const image = requireImage(input.imageBase64);
   const outputFormat = normalizeOutputFormat(
     input.outputFormat,
@@ -147,7 +152,18 @@ export function buildImageToImageRequest(
     output_format: outputFormat,
   };
 
-  if (spec.kind === "control-structure") {
+  if (spec.kind === "search-replace") {
+    const searchPrompt = input.searchPrompt?.trim() ?? "";
+    if (!searchPrompt) {
+      throw new PayloadError("Enter what to replace in the source image.");
+    }
+    if (searchPrompt.length > MAX_PROMPT_CHARS) {
+      throw new PayloadError(
+        `What to replace must be ${MAX_PROMPT_CHARS.toLocaleString()} characters or fewer.`,
+      );
+    }
+    body.search_prompt = searchPrompt;
+  } else if (spec.kind === "control-structure") {
     body.control_strength = normalizeUnitInterval(
       input.controlStrength,
       DEFAULT_CONTROL_STRENGTH,

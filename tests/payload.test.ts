@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   CONTROL_STRUCTURE_MODEL_ID,
+  SEARCH_REPLACE_MODEL_ID,
   STYLE_GUIDE_MODEL_ID,
 } from "../lib/models";
 import { buildImageToImageRequest, PayloadError } from "../lib/payload";
@@ -9,6 +10,49 @@ import { buildImageToImageRequest, PayloadError } from "../lib/payload";
 const IMAGE = "aGVsbG8=";
 
 describe("buildImageToImageRequest", () => {
+  it("builds the Search and Replace payload without unsupported keys", () => {
+    const built = buildImageToImageRequest({
+      modelId: SEARCH_REPLACE_MODEL_ID,
+      prompt: "  a navy wool coat  ",
+      imageBase64: IMAGE,
+      searchPrompt: " clothing, outfit ",
+      negativePrompt: " blurry ",
+      seed: 42,
+      outputFormat: "png",
+      controlStrength: 0.7,
+      fidelity: 0.5,
+      aspectRatio: "16:9",
+    });
+
+    assert.equal(built.modelId, SEARCH_REPLACE_MODEL_ID);
+    assert.deepEqual(built.body, {
+      prompt: "a navy wool coat",
+      image: IMAGE,
+      output_format: "png",
+      search_prompt: "clothing, outfit",
+      negative_prompt: "blurry",
+      seed: 42,
+    });
+    assert.equal("control_strength" in built.body, false);
+    assert.equal("fidelity" in built.body, false);
+    assert.equal("aspect_ratio" in built.body, false);
+    assert.equal("mode" in built.body, false);
+    assert.equal("strength" in built.body, false);
+  });
+
+  it("requires search_prompt for Search and Replace", () => {
+    assert.throws(
+      () =>
+        buildImageToImageRequest({
+          modelId: SEARCH_REPLACE_MODEL_ID,
+          prompt: "a navy coat",
+          imageBase64: IMAGE,
+          searchPrompt: "  ",
+        }),
+      PayloadError,
+    );
+  });
+
   it("builds the Control Structure payload without mode or strength", () => {
     const built = buildImageToImageRequest({
       modelId: CONTROL_STRUCTURE_MODEL_ID,

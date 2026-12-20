@@ -51,6 +51,7 @@ export async function POST(request: Request) {
   const modelId = readString(form, "modelId") || DEFAULT_MODEL_ID;
   const outputFormat = (readString(form, "outputFormat") || "png") as OutputFormat;
   const negativePrompt = readString(form, "negativePrompt");
+  const searchPrompt = readString(form, "searchPrompt");
   const controlStrengthRaw = readString(form, "controlStrength");
   const fidelityRaw = readString(form, "fidelity");
   const aspectRatio = readString(form, "aspectRatio") || DEFAULT_ASPECT_RATIO;
@@ -59,7 +60,7 @@ export async function POST(request: Request) {
 
   if (!isModelId(modelId)) {
     return jsonError(
-      "Choose Stable Image Control Structure or Stable Image Style Guide.",
+      "Choose Stable Image Search and Replace, Control Structure, or Style Guide.",
       400,
     );
   }
@@ -90,6 +91,7 @@ export async function POST(request: Request) {
       controlStrength,
       fidelity,
       aspectRatio,
+      searchPrompt,
       negativePrompt,
       seed,
       outputFormat,

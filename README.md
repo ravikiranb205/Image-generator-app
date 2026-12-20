@@ -2,7 +2,8 @@
 
 A small web app that transforms an uploaded image from a text prompt using active Stability AI Image Services models on Amazon Bedrock. The app calls Bedrock from **us-west-2** with US cross-region inference profile IDs.
 
-- **Stable Image Control Structure** — `us.stability.stable-image-control-structure-v1:0` (default)
+- **Stable Image Search and Replace** — `us.stability.stable-image-search-replace-v1:0` (default)
+- **Stable Image Control Structure** — `us.stability.stable-image-control-structure-v1:0`
 - **Stable Image Style Guide** — `us.stability.stable-image-style-guide-v1:0`
 
 The earlier Legacy models `stability.sd3-5-large-v1:0` and `stability.stable-image-ultra-v1:1` are no longer used. Bedrock can block accounts that have not invoked those Legacy models in the last 30 days.
@@ -16,6 +17,7 @@ Bedrock is called only from the server with `@aws-sdk/client-bedrock-runtime`. A
 - Before/after comparison slider and one-click download
 - Collapsible advanced options:
   - Model selector
+  - **What to replace** (`search_prompt`) for Search and Replace
   - **Control Strength** (0.0–1.0, default 0.7) for Control Structure
   - **Style Fidelity** (0.0–1.0, default 0.5) and **Aspect Ratio** for Style Guide
   - Optional negative prompt, seed, and output format (PNG/JPEG/WebP)
@@ -25,7 +27,34 @@ Bedrock is called only from the server with `@aws-sdk/client-bedrock-runtime`. A
 
 ## Amazon Bedrock request schemas
 
-Both models are invoked with `InvokeModel` on `bedrock-runtime` in `us-west-2`, using the US geographic inference profile ID as `modelId`. Do not send `mode`, `strength`, or other unsupported keys.
+All three models are invoked with `InvokeModel` on `bedrock-runtime` in `us-west-2`, using the US geographic inference profile ID as `modelId`. Do not send `mode`, `strength`, or other unsupported keys.
+
+### Stable Image Search and Replace (`us.stability.stable-image-search-replace-v1:0`)
+
+Finds the named element in the source image and replaces only that region, leaving the rest of the photo in place.
+
+```json
+{
+  "image": "<base64 jpeg/png/webp>",
+  "search_prompt": "clothing, outfit",
+  "prompt": "a navy wool coat with silver buttons",
+  "negative_prompt": "blurry, watermark",
+  "seed": 42,
+  "output_format": "png"
+}
+```
+
+| Field | Notes |
+| --- | --- |
+| `image` | Required. Base64 JPEG, PNG, or WebP. Minimum 64 px per side. Maximum 9,437,184 total pixels. Aspect ratio must be between 1:2.5 and 2.5:1. |
+| `search_prompt` | Required. Short description of what to replace, up to 10,000 characters. |
+| `prompt` | Required. What to replace it with, up to 10,000 characters. |
+| `negative_prompt` | Optional. Up to 10,000 characters. |
+| `seed` | Optional. `0`–`4294967294`. `0` or omitted means random. |
+| `output_format` | `png` (default), `jpeg`, or `webp`. |
+| `style_preset` | Optional. Not exposed in the UI. |
+
+Do not send `control_strength`, `fidelity`, `aspect_ratio`, `mode`, or `strength` for this model.
 
 ### Stable Image Control Structure (`us.stability.stable-image-control-structure-v1:0`)
 
@@ -79,7 +108,7 @@ Extracts the visual style of the uploaded image and applies it to a new image fr
 | `output_format` | `png` (default), `jpeg`, or `webp`. |
 | `style_preset` | Optional. Not exposed in the UI. |
 
-### Response (both models)
+### Response (all models)
 
 ```json
 {
@@ -106,6 +135,7 @@ Cross-region inference needs `bedrock:InvokeModel` on the US inference profiles 
       "Effect": "Allow",
       "Action": "bedrock:InvokeModel",
       "Resource": [
+        "arn:aws:bedrock:us-west-2:ACCOUNT_ID:inference-profile/us.stability.stable-image-search-replace-v1:0",
         "arn:aws:bedrock:us-west-2:ACCOUNT_ID:inference-profile/us.stability.stable-image-control-structure-v1:0",
         "arn:aws:bedrock:us-west-2:ACCOUNT_ID:inference-profile/us.stability.stable-image-style-guide-v1:0"
       ]
@@ -115,6 +145,9 @@ Cross-region inference needs `bedrock:InvokeModel` on the US inference profiles 
       "Effect": "Allow",
       "Action": "bedrock:InvokeModel",
       "Resource": [
+        "arn:aws:bedrock:us-east-1::foundation-model/stability.stable-image-search-replace-v1:0",
+        "arn:aws:bedrock:us-east-2::foundation-model/stability.stable-image-search-replace-v1:0",
+        "arn:aws:bedrock:us-west-2::foundation-model/stability.stable-image-search-replace-v1:0",
         "arn:aws:bedrock:us-east-1::foundation-model/stability.stable-image-control-structure-v1:0",
         "arn:aws:bedrock:us-east-2::foundation-model/stability.stable-image-control-structure-v1:0",
         "arn:aws:bedrock:us-west-2::foundation-model/stability.stable-image-control-structure-v1:0",
@@ -131,6 +164,7 @@ Cross-region inference needs `bedrock:InvokeModel` on the US inference profiles 
 
 1. Open the Amazon Bedrock console in **us-west-2 (Oregon)**.
 2. Open **Model access** (or **Model catalog**) and request access to:
+   - Stability AI Stable Image Search and Replace
    - Stability AI Stable Image Control Structure
    - Stability AI Stable Image Style Guide
 3. Wait until access is granted. Invoking a model that is not enabled returns an access error.
