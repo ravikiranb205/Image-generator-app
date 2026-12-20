@@ -1,35 +1,41 @@
 # Image-to-image generator (Amazon Bedrock)
 
-A small web app that transforms an uploaded image from a text prompt using Stability AI models on Amazon Bedrock in **us-west-2**.
+A small web app that transforms an uploaded image from a text prompt using active Stability AI Image Services models on Amazon Bedrock. The app calls Bedrock from **us-west-2** with US cross-region inference profile IDs.
 
-- **Stable Diffusion 3.5 Large** — `stability.sd3-5-large-v1:0` (default)
-- **Stable Image Ultra** — `stability.stable-image-ultra-v1:1`
+- **Stable Image Control Structure** — `us.stability.stable-image-control-structure-v1:0` (default)
+- **Stable Image Style Guide** — `us.stability.stable-image-style-guide-v1:0`
+
+The earlier Legacy models `stability.sd3-5-large-v1:0` and `stability.stable-image-ultra-v1:1` are no longer used. Bedrock can block accounts that have not invoked those Legacy models in the last 30 days.
 
 Bedrock is called only from the server with `@aws-sdk/client-bedrock-runtime`. AWS keys are never sent to the browser.
 
 ## Features
 
 - Drag-and-drop or file picker for PNG, JPEG, and WebP, with a live preview
-- Prompt-driven image-to-image generation
+- Prompt-driven generation from a source image
 - Before/after comparison slider and one-click download
-- Collapsible advanced options: model, strength (0.0–1.0, default 0.65), negative prompt, seed, output format
+- Collapsible advanced options:
+  - Model selector
+  - **Control Strength** (0.0–1.0, default 0.7) for Control Structure
+  - **Style Fidelity** (0.0–1.0, default 0.5) and **Aspect Ratio** for Style Guide
+  - Optional negative prompt, seed, and output format (PNG/JPEG/WebP)
 - `/api/health` reports whether credentials are configured (boolean only) and the active region
 - The UI still loads when credentials are missing, with a setup banner and a clear Generate error
+- Generation errors include the active region and model ID
 
 ## Amazon Bedrock request schemas
 
-Both models are invoked with `InvokeModel` on `bedrock-runtime` in `us-west-2`. These models are available in-region in Oregon only.
+Both models are invoked with `InvokeModel` on `bedrock-runtime` in `us-west-2`, using the US geographic inference profile ID as `modelId`. Do not send `mode`, `strength`, or other unsupported keys.
 
-### Stable Diffusion 3.5 Large (`stability.sd3-5-large-v1:0`)
+### Stable Image Control Structure (`us.stability.stable-image-control-structure-v1:0`)
 
-Image-to-image requires `prompt`, `image`, and `strength`. This app also sets `mode` to `image-to-image`.
+Keeps the structure and layout of the uploaded image while generating a new image from the prompt.
 
 ```json
 {
   "prompt": "Turn this photo into a watercolor illustration",
   "image": "<base64 jpeg/png/webp>",
-  "mode": "image-to-image",
-  "strength": 0.65,
+  "control_strength": 0.7,
   "negative_prompt": "blurry, watermark",
   "seed": 42,
   "output_format": "png"
@@ -39,22 +45,23 @@ Image-to-image requires `prompt`, `image`, and `strength`. This app also sets `m
 | Field | Notes |
 | --- | --- |
 | `prompt` | Required. Up to 10,000 characters. |
-| `image` | Required for image-to-image. Base64 JPEG, PNG, or WebP. Minimum 64 px per side. |
-| `mode` | `image-to-image` (default without this field is text-to-image). |
-| `strength` | `0.0`–`1.0`. `0` preserves the source; `1` ignores it. |
+| `image` | Required. Base64 JPEG, PNG, or WebP. Minimum 64 px per side. Maximum 9,437,184 total pixels. Aspect ratio must be between 1:2.5 and 2.5:1. |
+| `control_strength` | Optional. `0.0`–`1.0`. Default `0.7`. Higher values keep more of the source structure. |
 | `negative_prompt` | Optional. Up to 10,000 characters. |
 | `seed` | Optional. `0`–`4294967294`. `0` or omitted means random. |
 | `output_format` | `png` (default), `jpeg`, or `webp`. |
+| `style_preset` | Optional. Not exposed in the UI. |
 
-### Stable Image Ultra (`stability.stable-image-ultra-v1:1`)
+### Stable Image Style Guide (`us.stability.stable-image-style-guide-v1:0`)
 
-Bedrock documents image-to-image with `image` and `strength`. Ultra does **not** use the SD 3.5 `mode` field (`mode` is documented only as `text-to-image`).
+Extracts the visual style of the uploaded image and applies it to a new image from the prompt.
 
 ```json
 {
-  "prompt": "Turn this photo into a watercolor illustration",
+  "prompt": "Wide shot of a modern metropolis",
   "image": "<base64 jpeg/png/webp>",
-  "strength": 0.65,
+  "fidelity": 0.5,
+  "aspect_ratio": "1:1",
   "negative_prompt": "blurry, watermark",
   "seed": 42,
   "output_format": "png"
@@ -64,13 +71,13 @@ Bedrock documents image-to-image with `image` and `strength`. Ultra does **not**
 | Field | Notes |
 | --- | --- |
 | `prompt` | Required. Up to 10,000 characters. |
-| `image` | Base64 JPEG, PNG, or WebP. |
-| `strength` | `0.0`–`1.0`. Lower values stay closer to the source. Bedrock default is `0.35`; this app defaults to `0.65`. |
+| `image` | Required. Same format, size, and aspect-ratio limits as Control Structure. |
+| `fidelity` | Optional. `0.0`–`1.0`. Default `0.5`. Higher values stay closer to the source style. |
+| `aspect_ratio` | Optional. `1:1` (default), `16:9`, `9:16`, `3:2`, `2:3`, `4:5`, `5:4`, `21:9`, or `9:21`. |
 | `negative_prompt` | Optional. Up to 10,000 characters. |
-| `seed` | Optional. Bedrock documents `0`–`4294967295`. `0` or omitted means random. |
-| `output_format` | Bedrock documents **JPEG or PNG** (not WebP). Documented output size is 640–1,536 px per side. |
-
-The Ultra model card currently lists image input as unsupported, while the Ultra request/response page documents image-to-image. This app follows the request/response page. If Bedrock rejects an Ultra image-to-image call, use Stable Diffusion 3.5 Large.
+| `seed` | Optional. `0`–`4294967294`. `0` or omitted means random. |
+| `output_format` | `png` (default), `jpeg`, or `webp`. |
+| `style_preset` | Optional. Not exposed in the UI. |
 
 ### Response (both models)
 
@@ -84,21 +91,37 @@ The Ultra model card currently lists image input as unsupported, while the Ultra
 
 A non-null `finish_reasons` value (`Filter reason: prompt`, `Filter reason: output image`, `Filter reason: input image`, or `Inference error`) means the request was filtered or failed.
 
-The server resizes source images to each model's documented side limits before calling Bedrock: SD 3.5 Large 64–1,536 px, Ultra 640–1,536 px.
+Before calling Bedrock, the server crops source images whose aspect ratio is outside 1:2.5–2.5:1 and scales images that exceed 9,437,184 pixels or fall below 64 px on a side.
 
 ## AWS IAM permissions
 
-Attach a policy that allows `InvokeModel` on the Stability foundation models in `us-west-2`:
+Cross-region inference needs `bedrock:InvokeModel` on the US inference profiles **and** on the underlying foundation models in every destination region (`us-east-1`, `us-east-2`, and `us-west-2`). Replace `ACCOUNT_ID` with your AWS account ID.
 
 ```json
 {
   "Version": "2012-10-17",
   "Statement": [
     {
-      "Sid": "BedrockStabilityInvoke",
+      "Sid": "BedrockStabilityInferenceProfiles",
       "Effect": "Allow",
       "Action": "bedrock:InvokeModel",
-      "Resource": "arn:aws:bedrock:us-west-2::foundation-model/stability.*"
+      "Resource": [
+        "arn:aws:bedrock:us-west-2:ACCOUNT_ID:inference-profile/us.stability.stable-image-control-structure-v1:0",
+        "arn:aws:bedrock:us-west-2:ACCOUNT_ID:inference-profile/us.stability.stable-image-style-guide-v1:0"
+      ]
+    },
+    {
+      "Sid": "BedrockStabilityFoundationModels",
+      "Effect": "Allow",
+      "Action": "bedrock:InvokeModel",
+      "Resource": [
+        "arn:aws:bedrock:us-east-1::foundation-model/stability.stable-image-control-structure-v1:0",
+        "arn:aws:bedrock:us-east-2::foundation-model/stability.stable-image-control-structure-v1:0",
+        "arn:aws:bedrock:us-west-2::foundation-model/stability.stable-image-control-structure-v1:0",
+        "arn:aws:bedrock:us-east-1::foundation-model/stability.stable-image-style-guide-v1:0",
+        "arn:aws:bedrock:us-east-2::foundation-model/stability.stable-image-style-guide-v1:0",
+        "arn:aws:bedrock:us-west-2::foundation-model/stability.stable-image-style-guide-v1:0"
+      ]
     }
   ]
 }
@@ -108,11 +131,11 @@ Attach a policy that allows `InvokeModel` on the Stability foundation models in 
 
 1. Open the Amazon Bedrock console in **us-west-2 (Oregon)**.
 2. Open **Model access** (or **Model catalog**) and request access to:
-   - Stability AI Stable Diffusion 3.5 Large
-   - Stability AI Stable Image Ultra
+   - Stability AI Stable Image Control Structure
+   - Stability AI Stable Image Style Guide
 3. Wait until access is granted. Invoking a model that is not enabled returns an access error.
 
-These models are in Legacy status on Bedrock, with a published end-of-life date of May 9, 2027. They remain invocable in `us-west-2` until that date.
+These Image Services models are invoked through US cross-region inference. A request from `us-west-2` may be processed in `us-east-1`, `us-east-2`, or `us-west-2`.
 
 ## Environment variables
 
@@ -147,6 +170,7 @@ Requirements: Node.js 20 or newer.
 ```bash
 npm install
 npm test
+npm run typecheck
 npm run dev
 ```
 
@@ -190,4 +214,4 @@ Do not put AWS keys in the Space README or in client-side code.
 - `lib/payload.ts` — Bedrock `InvokeModel` body builder
 - `lib/response.ts` — Bedrock response parser
 - `lib/bedrock.ts` — server-side Bedrock client
-- `tests/` — unit tests for payload, response, and credential reporting
+- `tests/` — unit tests for payload, image fitting, response, and credential reporting

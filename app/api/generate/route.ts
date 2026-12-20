@@ -6,8 +6,10 @@ import {
 } from "@/lib/credentials";
 import { prepareSourceImage } from "@/lib/image";
 import {
+  DEFAULT_ASPECT_RATIO,
+  DEFAULT_CONTROL_STRENGTH,
+  DEFAULT_FIDELITY,
   DEFAULT_MODEL_ID,
-  DEFAULT_STRENGTH,
   isModelId,
   mimeForFormat,
   type OutputFormat,
@@ -49,18 +51,27 @@ export async function POST(request: Request) {
   const modelId = readString(form, "modelId") || DEFAULT_MODEL_ID;
   const outputFormat = (readString(form, "outputFormat") || "png") as OutputFormat;
   const negativePrompt = readString(form, "negativePrompt");
-  const strengthRaw = readString(form, "strength");
+  const controlStrengthRaw = readString(form, "controlStrength");
+  const fidelityRaw = readString(form, "fidelity");
+  const aspectRatio = readString(form, "aspectRatio") || DEFAULT_ASPECT_RATIO;
   const seedRaw = readString(form, "seed").trim();
   const image = form.get("image");
 
   if (!isModelId(modelId)) {
-    return jsonError("Choose Stable Diffusion 3.5 Large or Stable Image Ultra.", 400);
+    return jsonError(
+      "Choose Stable Image Control Structure or Stable Image Style Guide.",
+      400,
+    );
   }
   if (!(image instanceof File)) {
     return jsonError("Attach a PNG, JPEG, or WebP source image.", 400);
   }
 
-  const strength = strengthRaw === "" ? DEFAULT_STRENGTH : Number(strengthRaw);
+  const controlStrength =
+    controlStrengthRaw === ""
+      ? DEFAULT_CONTROL_STRENGTH
+      : Number(controlStrengthRaw);
+  const fidelity = fidelityRaw === "" ? DEFAULT_FIDELITY : Number(fidelityRaw);
   let seed: number | null = null;
   if (seedRaw) {
     if (!/^\d+$/.test(seedRaw)) {
@@ -71,12 +82,14 @@ export async function POST(request: Request) {
 
   try {
     const bytes = Buffer.from(await image.arrayBuffer());
-    const prepared = await prepareSourceImage(bytes, image.type || undefined, modelId);
+    const prepared = await prepareSourceImage(bytes, image.type || undefined);
     const built = buildImageToImageRequest({
       modelId,
       prompt,
       imageBase64: prepared.base64,
-      strength,
+      controlStrength,
+      fidelity,
+      aspectRatio,
       negativePrompt,
       seed,
       outputFormat,

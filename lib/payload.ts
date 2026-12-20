@@ -1,9 +1,13 @@
 import {
-  DEFAULT_STRENGTH,
+  DEFAULT_ASPECT_RATIO,
+  DEFAULT_CONTROL_STRENGTH,
+  DEFAULT_FIDELITY,
   MAX_PROMPT_CHARS,
   MODELS,
+  isAspectRatio,
   isModelId,
   isOutputFormat,
+  type AspectRatio,
   type ModelId,
   type OutputFormat,
 } from "./models";
@@ -12,7 +16,9 @@ export type ImageToImageInput = {
   modelId: string;
   prompt: string;
   imageBase64: string;
-  strength?: number;
+  controlStrength?: number;
+  fidelity?: number;
+  aspectRatio?: string;
   negativePrompt?: string;
   seed?: number | null;
   outputFormat?: string;
@@ -55,12 +61,16 @@ function requireImage(imageBase64: string): string {
   return trimmed;
 }
 
-function normalizeStrength(strength: number | undefined): number {
-  const value = strength ?? DEFAULT_STRENGTH;
-  if (!Number.isFinite(value) || value < 0 || value > 1) {
-    throw new PayloadError("Strength must be a number between 0.0 and 1.0.");
+function normalizeUnitInterval(
+  value: number | undefined,
+  fallback: number,
+  label: string,
+): number {
+  const next = value ?? fallback;
+  if (!Number.isFinite(next) || next < 0 || next > 1) {
+    throw new PayloadError(`${label} must be a number between 0.0 and 1.0.`);
   }
-  return Math.round(value * 1000) / 1000;
+  return Math.round(next * 1000) / 1000;
 }
 
 function normalizeSeed(
@@ -102,19 +112,28 @@ function normalizeOutputFormat(
   return format;
 }
 
+function normalizeAspectRatio(value: string | undefined): AspectRatio {
+  const ratio = (value ?? DEFAULT_ASPECT_RATIO).trim();
+  if (!isAspectRatio(ratio)) {
+    throw new PayloadError(
+      "Aspect ratio must be one of 1:1, 16:9, 9:16, 3:2, 2:3, 4:5, 5:4, 21:9, or 9:21.",
+    );
+  }
+  return ratio;
+}
+
 export function buildImageToImageRequest(
   input: ImageToImageInput,
 ): BuiltInvokeRequest {
   if (!isModelId(input.modelId)) {
     throw new PayloadError(
-      "Choose Stable Diffusion 3.5 Large or Stable Image Ultra.",
+      "Choose Stable Image Control Structure or Stable Image Style Guide.",
     );
   }
 
   const spec = MODELS[input.modelId];
   const prompt = requirePrompt(input.prompt);
   const image = requireImage(input.imageBase64);
-  const strength = normalizeStrength(input.strength);
   const outputFormat = normalizeOutputFormat(
     input.outputFormat,
     spec.outputFormats,
@@ -125,13 +144,24 @@ export function buildImageToImageRequest(
   const body: Record<string, string | number> = {
     prompt,
     image,
-    strength,
     output_format: outputFormat,
   };
 
-  if (spec.supportsMode) {
-    body.mode = "image-to-image";
+  if (spec.kind === "control-structure") {
+    body.control_strength = normalizeUnitInterval(
+      input.controlStrength,
+      DEFAULT_CONTROL_STRENGTH,
+      "Control strength",
+    );
+  } else {
+    body.fidelity = normalizeUnitInterval(
+      input.fidelity,
+      DEFAULT_FIDELITY,
+      "Style fidelity",
+    );
+    body.aspect_ratio = normalizeAspectRatio(input.aspectRatio);
   }
+
   if (negativePrompt) {
     body.negative_prompt = negativePrompt;
   }

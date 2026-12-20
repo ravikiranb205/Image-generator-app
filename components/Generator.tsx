@@ -2,10 +2,14 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  ASPECT_RATIOS,
+  DEFAULT_ASPECT_RATIO,
+  DEFAULT_CONTROL_STRENGTH,
+  DEFAULT_FIDELITY,
   DEFAULT_MODEL_ID,
-  DEFAULT_STRENGTH,
   MODEL_LIST,
   MODELS,
+  type AspectRatio,
   type ModelId,
   type OutputFormat,
 } from "@/lib/models";
@@ -33,7 +37,9 @@ export function Generator() {
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [prompt, setPrompt] = useState("");
   const [modelId, setModelId] = useState<ModelId>(DEFAULT_MODEL_ID);
-  const [strength, setStrength] = useState(DEFAULT_STRENGTH);
+  const [controlStrength, setControlStrength] = useState(DEFAULT_CONTROL_STRENGTH);
+  const [fidelity, setFidelity] = useState(DEFAULT_FIDELITY);
+  const [aspectRatio, setAspectRatio] = useState<AspectRatio>(DEFAULT_ASPECT_RATIO);
   const [negativePrompt, setNegativePrompt] = useState("");
   const [seed, setSeed] = useState("");
   const [outputFormat, setOutputFormat] = useState<OutputFormat>("png");
@@ -113,7 +119,9 @@ export function Generator() {
     form.set("image", file);
     form.set("prompt", prompt.trim());
     form.set("modelId", modelId);
-    form.set("strength", String(strength));
+    form.set("controlStrength", String(controlStrength));
+    form.set("fidelity", String(fidelity));
+    form.set("aspectRatio", aspectRatio);
     form.set("outputFormat", outputFormat);
     if (negativePrompt.trim()) form.set("negativePrompt", negativePrompt.trim());
     if (seed.trim()) form.set("seed", seed.trim());
@@ -170,7 +178,11 @@ export function Generator() {
   }
 
   const regionLabel = health?.region || "us-west-2";
-  const strengthLabel = useMemo(() => strength.toFixed(2), [strength]);
+  const controlStrengthLabel = useMemo(
+    () => controlStrength.toFixed(2),
+    [controlStrength],
+  );
+  const fidelityLabel = useMemo(() => fidelity.toFixed(2), [fidelity]);
 
   return (
     <main className="page">
@@ -278,23 +290,61 @@ export function Generator() {
                 <small>{model.description}</small>
               </label>
 
-              <label className="field">
-                <span>
-                  Strength <em>{strengthLabel}</em>
-                </span>
-                <input
-                  type="range"
-                  min={0}
-                  max={1}
-                  step={0.01}
-                  value={strength}
-                  onChange={(event) => setStrength(Number(event.target.value))}
-                />
-                <small>
-                  0.00 stays close to the source. 1.00 follows the prompt more
-                  freely.
-                </small>
-              </label>
+              {model.kind === "control-structure" ? (
+                <label className="field">
+                  <span>
+                    Control Strength <em>{controlStrengthLabel}</em>
+                  </span>
+                  <input
+                    type="range"
+                    min={0}
+                    max={1}
+                    step={0.01}
+                    value={controlStrength}
+                    onChange={(event) =>
+                      setControlStrength(Number(event.target.value))
+                    }
+                  />
+                  <small>
+                    0.00 gives the prompt more freedom. 1.00 keeps the source
+                    structure most strongly.
+                  </small>
+                </label>
+              ) : (
+                <>
+                  <label className="field">
+                    <span>
+                      Style Fidelity <em>{fidelityLabel}</em>
+                    </span>
+                    <input
+                      type="range"
+                      min={0}
+                      max={1}
+                      step={0.01}
+                      value={fidelity}
+                      onChange={(event) => setFidelity(Number(event.target.value))}
+                    />
+                    <small>
+                      0.00 loosens the source style. 1.00 matches it more closely.
+                    </small>
+                  </label>
+                  <label className="field">
+                    <span>Aspect Ratio</span>
+                    <select
+                      value={aspectRatio}
+                      onChange={(event) =>
+                        setAspectRatio(event.target.value as AspectRatio)
+                      }
+                    >
+                      {ASPECT_RATIOS.map((ratio) => (
+                        <option key={ratio} value={ratio}>
+                          {ratio}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </>
+              )}
 
               <label className="field">
                 <span>Negative prompt</span>

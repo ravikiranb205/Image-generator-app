@@ -50,7 +50,7 @@ function safeAwsMessage(error: unknown): { message: string; status: number } {
     return {
       status: 404,
       message:
-        "The selected Stability model is not available in this region. Use us-west-2 and enable the model in Amazon Bedrock.",
+        "The selected Stability model is not available from this region. Use us-west-2 and the US inference profile IDs, and enable the models in Amazon Bedrock.",
     };
   }
   if (name === "ValidationException") {
@@ -58,7 +58,7 @@ function safeAwsMessage(error: unknown): { message: string; status: number } {
     return {
       status: 400,
       message: invalidModel
-        ? "Amazon Bedrock rejected the model identifier. Stability AI models are available only in us-west-2."
+        ? "Amazon Bedrock rejected the model identifier. Use the US inference profile IDs from us-west-2."
         : `Amazon Bedrock rejected the request: ${raw}`,
     };
   }

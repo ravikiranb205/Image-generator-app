@@ -1,87 +1,85 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
-  SD35_LARGE_MODEL_ID,
-  STABLE_IMAGE_ULTRA_MODEL_ID,
+  CONTROL_STRUCTURE_MODEL_ID,
+  STYLE_GUIDE_MODEL_ID,
 } from "../lib/models";
 import { buildImageToImageRequest, PayloadError } from "../lib/payload";
 
 const IMAGE = "aGVsbG8=";
 
 describe("buildImageToImageRequest", () => {
-  it("builds the SD 3.5 Large image-to-image payload", () => {
+  it("builds the Control Structure payload without mode or strength", () => {
     const built = buildImageToImageRequest({
-      modelId: SD35_LARGE_MODEL_ID,
+      modelId: CONTROL_STRUCTURE_MODEL_ID,
       prompt: "  watercolor portrait  ",
       imageBase64: IMAGE,
-      strength: 0.65,
+      controlStrength: 0.7,
       negativePrompt: " blurry ",
       seed: 42,
       outputFormat: "webp",
     });
 
-    assert.equal(built.modelId, SD35_LARGE_MODEL_ID);
+    assert.equal(built.modelId, CONTROL_STRUCTURE_MODEL_ID);
     assert.deepEqual(built.body, {
       prompt: "watercolor portrait",
       image: IMAGE,
-      strength: 0.65,
       output_format: "webp",
-      mode: "image-to-image",
+      control_strength: 0.7,
       negative_prompt: "blurry",
       seed: 42,
     });
+    assert.equal("mode" in built.body, false);
+    assert.equal("strength" in built.body, false);
+    assert.equal("fidelity" in built.body, false);
   });
 
-  it("builds the Stable Image Ultra payload without mode", () => {
+  it("builds the Style Guide payload with fidelity and aspect ratio", () => {
     const built = buildImageToImageRequest({
-      modelId: STABLE_IMAGE_ULTRA_MODEL_ID,
-      prompt: "studio product photo",
+      modelId: STYLE_GUIDE_MODEL_ID,
+      prompt: "modern metropolis",
       imageBase64: IMAGE,
-      strength: 0.4,
+      fidelity: 0.5,
+      aspectRatio: "16:9",
       outputFormat: "jpeg",
     });
 
-    assert.equal(built.modelId, STABLE_IMAGE_ULTRA_MODEL_ID);
+    assert.equal(built.modelId, STYLE_GUIDE_MODEL_ID);
     assert.deepEqual(built.body, {
-      prompt: "studio product photo",
+      prompt: "modern metropolis",
       image: IMAGE,
-      strength: 0.4,
       output_format: "jpeg",
+      fidelity: 0.5,
+      aspect_ratio: "16:9",
     });
     assert.equal("mode" in built.body, false);
+    assert.equal("strength" in built.body, false);
+    assert.equal("control_strength" in built.body, false);
   });
 
-  it("defaults strength to 0.65 and output format to png", () => {
-    const built = buildImageToImageRequest({
-      modelId: SD35_LARGE_MODEL_ID,
+  it("defaults Control Structure strength to 0.7 and Style Guide fidelity to 0.5", () => {
+    const structure = buildImageToImageRequest({
+      modelId: CONTROL_STRUCTURE_MODEL_ID,
       prompt: "oil painting",
       imageBase64: IMAGE,
     });
-    assert.equal(built.body.strength, 0.65);
-    assert.equal(built.body.output_format, "png");
-    assert.equal(built.body.mode, "image-to-image");
+    assert.equal(structure.body.control_strength, 0.7);
+    assert.equal(structure.body.output_format, "png");
+
+    const style = buildImageToImageRequest({
+      modelId: STYLE_GUIDE_MODEL_ID,
+      prompt: "oil painting",
+      imageBase64: IMAGE,
+    });
+    assert.equal(style.body.fidelity, 0.5);
+    assert.equal(style.body.aspect_ratio, "1:1");
   });
 
-  it("rejects webp output for Stable Image Ultra", () => {
+  it("rejects an empty prompt, bad sliders, and unknown models", () => {
     assert.throws(
       () =>
         buildImageToImageRequest({
-          modelId: STABLE_IMAGE_ULTRA_MODEL_ID,
-          prompt: "poster",
-          imageBase64: IMAGE,
-          outputFormat: "webp",
-        }),
-      (error: unknown) =>
-        error instanceof PayloadError &&
-        /png, jpeg/.test((error as Error).message),
-    );
-  });
-
-  it("rejects an empty prompt, bad strength, and unknown models", () => {
-    assert.throws(
-      () =>
-        buildImageToImageRequest({
-          modelId: SD35_LARGE_MODEL_ID,
+          modelId: CONTROL_STRUCTURE_MODEL_ID,
           prompt: "   ",
           imageBase64: IMAGE,
         }),
@@ -90,17 +88,27 @@ describe("buildImageToImageRequest", () => {
     assert.throws(
       () =>
         buildImageToImageRequest({
-          modelId: SD35_LARGE_MODEL_ID,
+          modelId: CONTROL_STRUCTURE_MODEL_ID,
           prompt: "ok",
           imageBase64: IMAGE,
-          strength: 1.4,
+          controlStrength: 1.4,
         }),
       PayloadError,
     );
     assert.throws(
       () =>
         buildImageToImageRequest({
-          modelId: "stability.sd3-large-v1:0",
+          modelId: STYLE_GUIDE_MODEL_ID,
+          prompt: "ok",
+          imageBase64: IMAGE,
+          aspectRatio: "7:3",
+        }),
+      PayloadError,
+    );
+    assert.throws(
+      () =>
+        buildImageToImageRequest({
+          modelId: "stability.sd3-5-large-v1:0",
           prompt: "ok",
           imageBase64: IMAGE,
         }),
@@ -108,24 +116,16 @@ describe("buildImageToImageRequest", () => {
     );
   });
 
-  it("rejects seeds outside the model range", () => {
+  it("rejects seeds outside the documented range", () => {
     assert.throws(
       () =>
         buildImageToImageRequest({
-          modelId: SD35_LARGE_MODEL_ID,
+          modelId: CONTROL_STRUCTURE_MODEL_ID,
           prompt: "ok",
           imageBase64: IMAGE,
           seed: 4_294_967_295,
         }),
       PayloadError,
     );
-
-    const ultra = buildImageToImageRequest({
-      modelId: STABLE_IMAGE_ULTRA_MODEL_ID,
-      prompt: "ok",
-      imageBase64: IMAGE,
-      seed: 4_294_967_295,
-    });
-    assert.equal(ultra.body.seed, 4_294_967_295);
   });
 });

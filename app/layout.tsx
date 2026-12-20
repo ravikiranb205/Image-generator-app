@@ -15,7 +15,7 @@ const sans = Source_Sans_3({
 export const metadata: Metadata = {
   title: "Image to Image · Bedrock Studio",
   description:
-    "Transform a source image with Stable Diffusion 3.5 Large or Stable Image Ultra on Amazon Bedrock.",
+    "Transform a source image with Stable Image Control Structure or Stable Image Style Guide on Amazon Bedrock.",
 };
 
 export default function RootLayout({

@@ -1,8 +1,10 @@
 import sharp from "sharp";
 import {
+  MAX_ASPECT_RATIO,
+  MAX_IMAGE_PIXELS,
   MAX_UPLOAD_BYTES,
-  MODELS,
-  type ModelId,
+  MIN_ASPECT_RATIO,
+  MIN_IMAGE_SIDE,
 } from "./models";
 import { PayloadError } from "./payload";
 
@@ -39,45 +41,40 @@ function detectMime(buffer: Buffer): string | null {
   return null;
 }
 
-function fitWithin(
+export function fitSourceDimensions(
   width: number,
   height: number,
-  minSide: number,
-  maxSide: number,
 ): { width: number; height: number } {
   let nextWidth = width;
   let nextHeight = height;
+  const ratio = nextWidth / nextHeight;
 
-  const longest = Math.max(nextWidth, nextHeight);
-  if (longest > maxSide) {
-    const scale = maxSide / longest;
-    nextWidth = Math.max(1, Math.round(nextWidth * scale));
-    nextHeight = Math.max(1, Math.round(nextHeight * scale));
+  if (ratio > MAX_ASPECT_RATIO) {
+    nextWidth = Math.max(MIN_IMAGE_SIDE, Math.round(nextHeight * MAX_ASPECT_RATIO));
+  } else if (ratio < MIN_ASPECT_RATIO) {
+    nextHeight = Math.max(MIN_IMAGE_SIDE, Math.round(nextWidth / MIN_ASPECT_RATIO));
   }
 
   const shortest = Math.min(nextWidth, nextHeight);
-  if (shortest < minSide) {
-    const scale = minSide / shortest;
+  if (shortest < MIN_IMAGE_SIDE) {
+    const scale = MIN_IMAGE_SIDE / shortest;
     nextWidth = Math.round(nextWidth * scale);
     nextHeight = Math.round(nextHeight * scale);
   }
 
-  if (Math.max(nextWidth, nextHeight) > maxSide) {
-    const scale = maxSide / Math.max(nextWidth, nextHeight);
-    nextWidth = Math.max(minSide, Math.round(nextWidth * scale));
-    nextHeight = Math.max(minSide, Math.round(nextHeight * scale));
+  const pixels = nextWidth * nextHeight;
+  if (pixels > MAX_IMAGE_PIXELS) {
+    const scale = Math.sqrt(MAX_IMAGE_PIXELS / pixels);
+    nextWidth = Math.max(MIN_IMAGE_SIDE, Math.floor(nextWidth * scale));
+    nextHeight = Math.max(MIN_IMAGE_SIDE, Math.floor(nextHeight * scale));
   }
 
-  return {
-    width: Math.min(maxSide, Math.max(minSide, nextWidth)),
-    height: Math.min(maxSide, Math.max(minSide, nextHeight)),
-  };
+  return { width: nextWidth, height: nextHeight };
 }
 
 export async function prepareSourceImage(
   bytes: Buffer,
   declaredType: string | undefined,
-  modelId: ModelId,
 ): Promise<PreparedImage> {
   if (!bytes.length) {
     throw new PayloadError("The uploaded image is empty.");
@@ -94,7 +91,6 @@ export async function prepareSourceImage(
     throw new PayloadError("The file type does not match the image contents.");
   }
 
-  const spec = MODELS[modelId];
   let pipeline = sharp(bytes, { failOn: "truncated" }).rotate();
   const metadata = await pipeline.metadata();
   const width = metadata.width ?? 0;
@@ -102,14 +98,14 @@ export async function prepareSourceImage(
   if (!width || !height) {
     throw new PayloadError("Could not read the image dimensions.");
   }
-  if (width < 64 || height < 64) {
-    throw new PayloadError("Each side of the source image must be at least 64 pixels.");
-  }
 
-  const target = fitWithin(width, height, spec.minSide, spec.maxSide);
+  const target = fitSourceDimensions(width, height);
   const resized = target.width !== width || target.height !== height;
   if (resized) {
-    pipeline = pipeline.resize(target.width, target.height, { fit: "fill" });
+    pipeline = pipeline.resize(target.width, target.height, {
+      fit: "cover",
+      position: "centre",
+    });
   }
 
   let output: Buffer;
