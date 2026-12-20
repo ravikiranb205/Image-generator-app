@@ -337,3 +337,13 @@ textarea {
     padding-top: 24px;
   }
 }
+
+.studio-nav { width: min(1120px, calc(100% - 32px)); margin: 20px auto 0; display: flex; gap: 8px; }
+.studio-nav [aria-pressed="true"] { border-color: var(--accent); }
+.mask-stage, .mask-compare { position: relative; overflow: hidden; border-radius: 12px; }
+.mask-stage img, .mask-compare img { display: block; width: 100%; height: auto; image-orientation: from-image; }
+.mask-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: crosshair; touch-action: none; opacity: .48; }
+.mask-compare .mask-before { position: absolute; inset: 0; }
+.mask-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; margin: .8rem 0; }
+.mask-toolbar label { display: flex; gap: .5rem; align-items: center; }
+.mask-disclosure { font-size: .9rem; color: var(--muted); }

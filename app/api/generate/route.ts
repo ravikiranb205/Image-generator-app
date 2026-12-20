@@ -32,6 +32,9 @@ function readString(form: FormData, key: string): string {
 }
 
 export async function POST(request: Request) {
+  if (process.env.ENABLE_BEDROCK_EDITS !== "true") {
+    return jsonError("The legacy Bedrock editor is disabled. Use Masked Edit instead.", 503);
+  }
   const limit = consumeRateLimit(clientKey(request));
   if (!limit.allowed) {
     return jsonError(

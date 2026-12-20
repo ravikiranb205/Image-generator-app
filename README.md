@@ -1,8 +1,29 @@
-# Image-to-image generator (Amazon Bedrock)
+# Image Studio
+
+**Masked Edit** is the default. It uses [FLUX.1 [pro] Fill on fal](https://fal.ai/models/fal-ai/flux-pro/v1/fill/api). Paint the garment, leaving the face, exposed skin, hands, and background unpainted. Describe the fabric, fit, and color. Try to follow the existing silhouette for the best pose preservation. A face or body part inside the painted area can change.
+
+Only a crop with nearby context and a mask go to fal. The server fits that crop into one 960 × 960 request, then blends the model result inside the mask and literally retains decoded, orientation-corrected sRGB(A) source pixels everywhere else. The output is a full-size PNG; EXIF metadata is not retained. fal lists **$0.05 per billed megapixel, rounded up**, so this targets **$0.05 per successful edit** at current list pricing (one output, no application retries or automatic Bedrock fallback). Crop and mask are sent as inline data, with fal's no-store preference and synchronous output mode; these are not a guarantee of zero provider retention. Use only images you are permitted to send.
+
+## Hosted server secrets
+
+- `FAL_KEY`: your fal API key. Never enter it in the app, commit it, or prefix it with `NEXT_PUBLIC_`.
+- `IMAGE_STUDIO_ACCESS_TOKEN`: a separate random secret, at least 24 characters and at most 256 (e.g. generate 32 random bytes with `openssl rand -hex 32`). Enter this **studio access code**, not the API key, in the app. It's kept in memory in the browser and submitted only to your own app over HTTPS. Share it only with authorized users.
+- `ENABLE_BEDROCK_EDITS=true`: optional; leave unset on public deployments. Enables the old Bedrock tab **and its original API**. Use it only on a private/host-authenticated deployment after Bedrock is available. The `BEDROCK_*` configuration below is then unchanged.
+
+Without the fal key and a valid studio code the new API cannot generate. Keep the app private if possible. The single-request/cooldown guard is per warm instance, not a global dollar cap. Review fal usage, secure the key and access code, and configure spending controls in your provider account where available. A timed-out request can still be billed; check usage before retrying. Do not paste provider keys in GitHub, chat, or the app.
+
+## Quick validation
+
+Run `npm ci`, `npm test`, `npm run typecheck`, then `npm run build`. Unit tests use synthetic images and mocked provider calls. A quality pilot, when approved, should test one recolor, one sleeve/texture change, and one jacket on a consented subject (about $0.15 for one result each). Compare the same mask boundary, shadows, fabric, and fit; verify that unpainted pixels do not change. Leave Bedrock disabled until its access is restored.
+
+<details>
+<summary>Optional legacy editor: Amazon Bedrock</summary>
+
+## Amazon Bedrock
 
 A small web app that transforms an uploaded image from a text prompt using active Stability AI Image Services models on Amazon Bedrock. The app calls Bedrock from **us-west-2** with US cross-region inference profile IDs.
 
-- **Stable Image Search and Replace** — `us.stability.stable-image-search-replace-v1:0` (default)
+- **Stable Image Search and Replace** — `us.stability.stable-image-search-replace-v1:0` (default in the legacy editor)
 - **Stable Image Control Structure** — `us.stability.stable-image-control-structure-v1:0`
 - **Stable Image Style Guide** — `us.stability.stable-image-style-guide-v1:0`
 
@@ -249,3 +270,5 @@ Do not put AWS keys in the Space README or in client-side code.
 - `lib/response.ts` — Bedrock response parser
 - `lib/bedrock.ts` — server-side Bedrock client
 - `tests/` — unit tests for payload, image fitting, response, and credential reporting
+
+</details>
